@@ -23,7 +23,7 @@ import java.util.Set;
 
 import static com.mybatisflex.core.constant.SqlConsts.ASTERISK;
 
-public class Sqlserver2005DialectImpl extends CommonsDialectImpl {
+public class Sqlserver2005DialectImpl extends SqlserverDialectImpl {
 
     public static final Set<String> keywords = CollectionUtil.newHashSet("ADD", "ALL", "ALTER", "AND", "ANY", "AS",
         "ASC", "AUTHORIZATION", "BACKUP", "BEGIN", "BETWEEN", "BREAK", "BROWSE", "BULK", "BY", "CASCADE", "CASE",

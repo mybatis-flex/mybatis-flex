@@ -17,13 +17,26 @@ package com.mybatisflex.core.dialect.impl;
 
 import com.mybatisflex.core.dialect.KeywordWrap;
 import com.mybatisflex.core.dialect.LimitOffsetProcessor;
+import com.mybatisflex.core.dialect.OperateType;
+import com.mybatisflex.core.query.CPI;
+import com.mybatisflex.core.query.QueryTable;
+import com.mybatisflex.core.query.QueryWrapper;
+import com.mybatisflex.core.query.SelectQueryTable;
 import com.mybatisflex.core.util.CollectionUtil;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import static com.mybatisflex.core.constant.SqlConsts.ASTERISK;
 
 public class SqlserverDialectImpl extends CommonsDialectImpl {
+
+    private static final String FOR_UPDATE = "FOR UPDATE";
+    private static final String FOR_UPDATE_NOWAIT = "FOR UPDATE NOWAIT";
+    private static final String LOCK_HINT = " WITH (UPDLOCK, ROWLOCK)";
+    private static final String LOCK_HINT_NOWAIT = " WITH (UPDLOCK, ROWLOCK, NOWAIT)";
 
     public static final Set<String> keywords = CollectionUtil.newHashSet("ADD", "ALL", "ALTER", "AND", "ANY", "AS",
         "ASC", "BACKUP", "BEGIN", "BETWEEN", "BREAK", "BROWSE", "BULK", "BY", "CASCADE", "CASE", "CHECK", "CHECKPOINT",
@@ -61,6 +74,77 @@ public class SqlserverDialectImpl extends CommonsDialectImpl {
     @Override
     public String wrap(String keyword) {
         return ASTERISK.equals(keyword) ? keyword : keywordWrap.wrap4Sqlserver(keyword);
+    }
+
+    @Override
+    public String buildSelectSql(QueryWrapper queryWrapper, List<QueryTable> contextTables) {
+        List<String> endFragments = CPI.getEndFragments(queryWrapper);
+        if (CollectionUtil.isEmpty(endFragments)) {
+            return super.buildSelectSql(queryWrapper, contextTables);
+        }
+
+        boolean forUpdate = false;
+        boolean nowait = false;
+        for (String endFragment : endFragments) {
+            String normalized = endFragment.trim().toUpperCase(Locale.ROOT);
+            if (FOR_UPDATE.equals(normalized)) {
+                forUpdate = true;
+            } else if (FOR_UPDATE_NOWAIT.equals(normalized)) {
+                forUpdate = true;
+                nowait = true;
+            }
+        }
+        if (!forUpdate) {
+            return super.buildSelectSql(queryWrapper, contextTables);
+        }
+
+        // SQL Server 不支持 SELECT 末尾的 FOR UPDATE，改用表提示加更新锁。
+        QueryWrapper queryWrapperWithoutForUpdate = queryWrapper.clone();
+        List<String> remainingEndFragments = new ArrayList<>();
+        for (String endFragment : endFragments) {
+            String normalized = endFragment.trim().toUpperCase(Locale.ROOT);
+            if (!FOR_UPDATE.equals(normalized) && !FOR_UPDATE_NOWAIT.equals(normalized)) {
+                remainingEndFragments.add(endFragment);
+            }
+        }
+        CPI.setEndFragments(queryWrapperWithoutForUpdate, remainingEndFragments);
+
+        String sql = super.buildSelectSql(queryWrapperWithoutForUpdate, contextTables);
+        return appendLockHint(sql, queryWrapper, nowait ? LOCK_HINT_NOWAIT : LOCK_HINT);
+    }
+
+    private String appendLockHint(String sql, QueryWrapper queryWrapper, String lockHint) {
+        String result = sql;
+        List<QueryTable> queryTables = CPI.getQueryTables(queryWrapper);
+        if (CollectionUtil.isNotEmpty(queryTables)) {
+            StringBuilder fromClause = new StringBuilder();
+            StringBuilder hintedFromClause = new StringBuilder();
+            for (int i = 0; i < queryTables.size(); i++) {
+                if (i > 0) {
+                    fromClause.append(", ");
+                    hintedFromClause.append(", ");
+                }
+                QueryTable table = queryTables.get(i);
+                String tableSql = table.toSql(this, OperateType.SELECT);
+                fromClause.append(tableSql);
+                hintedFromClause.append(tableSql);
+                if (!(table instanceof SelectQueryTable)) {
+                    hintedFromClause.append(lockHint);
+                }
+            }
+            result = result.replace(" FROM " + fromClause, " FROM " + hintedFromClause);
+        }
+        List<QueryTable> joinTables = CPI.getJoinTables(queryWrapper);
+        if (CollectionUtil.isNotEmpty(joinTables)) {
+            for (QueryTable table : joinTables) {
+                if (table instanceof SelectQueryTable) {
+                    continue;
+                }
+                String tableSql = table.toSql(this, OperateType.SELECT);
+                result = result.replace(" JOIN " + tableSql, " JOIN " + tableSql + lockHint);
+            }
+        }
+        return result;
     }
 }
 
