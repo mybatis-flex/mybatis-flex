@@ -136,9 +136,22 @@ public class FlexSqlSessionFactoryBuilder extends SqlSessionFactoryBuilder {
         globalConfig.setSqlSessionFactory(sessionFactory);
         globalConfig.setConfiguration(configuration);
 
-        boolean isDefault = FlexGlobalConfig.getDefaultConfig() == globalConfig;
+        FlexGlobalConfig defaultConfig = FlexGlobalConfig.getDefaultConfig();
+        boolean isDefault = defaultConfig == globalConfig
+            || isDefaultEnvironment(defaultConfig, environmentId);
         // #I9V9MB 多个SqlSessionFactory初始化时，被最后一个覆盖默认配置
         FlexGlobalConfig.setConfig(environmentId, globalConfig, configUnInitialize || isDefault);
+    }
+
+    /**
+     * 同一个环境重建 SqlSessionFactory 时（例如 Spring 测试上下文刷新），
+     * 需要同步更新默认配置，避免保留已经关闭的数据源工厂。
+     */
+    private boolean isDefaultEnvironment(FlexGlobalConfig defaultConfig, String environmentId) {
+        Configuration defaultConfiguration = defaultConfig.getConfiguration();
+        return defaultConfiguration != null
+            && defaultConfiguration.getEnvironment() != null
+            && environmentId.equals(defaultConfiguration.getEnvironment().getId());
     }
 
 

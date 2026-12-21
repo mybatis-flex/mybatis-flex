@@ -131,33 +131,24 @@ public class Mappers {
 
     private static class MapperHandler implements InvocationHandler {
 
+        private final String environmentId;
         private final Class<?> mapperClass;
-        private final ExecutorType executorType;
-        private final SqlSessionFactory sqlSessionFactory;
 
         public MapperHandler(Class<?> mapperClass) {
             this(null, mapperClass);
         }
 
         public MapperHandler(String environmentId, Class<?> mapperClass) {
+            this.environmentId = environmentId;
             this.mapperClass = mapperClass;
-            if(StringUtil.noText(environmentId)) {
-                this.executorType = FlexGlobalConfig.getDefaultConfig()
-                    .getConfiguration()
-                    .getDefaultExecutorType();
-                this.sqlSessionFactory = FlexGlobalConfig.getDefaultConfig()
-                    .getSqlSessionFactory();
-            } else {
-                this.executorType = FlexGlobalConfig.getConfig(environmentId)
-                    .getConfiguration()
-                    .getDefaultExecutorType();
-                this.sqlSessionFactory = FlexGlobalConfig.getConfig(environmentId)
-                    .getSqlSessionFactory();
-            }
         }
 
         private SqlSession openSession() {
-            return sqlSessionFactory.openSession(executorType, true);
+            FlexGlobalConfig config = StringUtil.noText(environmentId)
+                ? FlexGlobalConfig.getDefaultConfig()
+                : FlexGlobalConfig.getConfig(environmentId);
+            return config.getSqlSessionFactory()
+                .openSession(config.getConfiguration().getDefaultExecutorType(), true);
         }
 
         @Override
