@@ -565,11 +565,16 @@ public class CommonsDialectImpl implements IDialect {
                 throw new IllegalArgumentException("Delete with join sql must has 1 table only. but current has " + queryTables.size());
             }
             QueryTable queryTable = queryTables.get(0);
-            String table = getRealTable(queryTable.getName(), OperateType.DELETE);
-            if (StringUtil.hasText(queryTable.getSchema())) {
-                sqlBuilder.append(wrap(getRealSchema(queryTable.getSchema(), table, OperateType.DELETE))).append(REFERENCE);
+            sqlBuilder.append(BLANK);
+            if (StringUtil.hasText(queryTable.getAlias())) {
+                sqlBuilder.append(wrap(queryTable.getAlias()));
+            } else {
+                String table = getRealTable(queryTable.getName(), OperateType.DELETE);
+                if (StringUtil.hasText(queryTable.getSchema())) {
+                    sqlBuilder.append(wrap(getRealSchema(queryTable.getSchema(), table, OperateType.DELETE))).append(REFERENCE);
+                }
+                sqlBuilder.append(wrap(table));
             }
-            sqlBuilder.append(BLANK).append(wrap(getRealTable(table, OperateType.DELETE)));
         }
 
 
