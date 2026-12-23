@@ -62,7 +62,7 @@ public class LambdaUtil {
     public static <T> Class<?> getImplClass(LambdaGetter<T> getter) {
         return MapUtil.computeIfAbsent(implClassMap, getter.getClass(), aClass -> {
             SerializedLambda lambda = getSerializedLambda(getter);
-            return getImplClass0(lambda);
+            return getImplClass0(lambda, aClass.getClassLoader());
         });
     }
 
@@ -80,7 +80,7 @@ public class LambdaUtil {
     public static <T> QueryColumn getQueryColumn(LambdaGetter<T> getter) {
         return MapUtil.computeIfAbsent(queryColumnMap, getter.getClass(), aClass -> {
             SerializedLambda lambda = getSerializedLambda(getter);
-            Class<?> entityClass = getImplClass0(lambda);
+            Class<?> entityClass = getImplClass0(lambda, aClass.getClassLoader());
             TableInfo tableInfo = TableInfoFactory.ofEntityClass(entityClass);
             String propertyName = getFieldName(getter);
             return tableInfo.getQueryColumnByProperty(propertyName);
@@ -99,8 +99,7 @@ public class LambdaUtil {
     }
 
 
-    private static Class<?> getImplClass0(SerializedLambda lambda) {
-        ClassLoader classLoader = ClassUtil.getDefaultClassLoader();
+    private static Class<?> getImplClass0(SerializedLambda lambda, ClassLoader classLoader) {
         String implClass = getImplClassName(lambda);
         try {
             return Class.forName(implClass.replace("/", "."), true, classLoader);
