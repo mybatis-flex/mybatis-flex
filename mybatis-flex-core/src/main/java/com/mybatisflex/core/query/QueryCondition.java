@@ -192,6 +192,11 @@ public class QueryCondition implements CloneSupport<QueryCondition> {
             if (prevEffectiveCondition != null && this.connector != null) {
                 sql.append(this.connector);
             }
+            if (SqlConsts.IN.equals(logic) && value instanceof Object[] && ((Object[]) value).length == 0) {
+                sql.append("1 = 0");
+                return next == null ? sql.toString() : sql + next.toSql(queryTables, dialect);
+            }
+
             //列
             sql.append(getColumn().toConditionSql(queryTables, dialect));
 
