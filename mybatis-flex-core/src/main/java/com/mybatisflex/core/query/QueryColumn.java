@@ -641,8 +641,20 @@ public class QueryColumn implements CloneSupport<QueryColumn>, Conditional<Query
         return notBetween(start, end, isEffective.test(start, end));
     }
 
+    private static Object likePattern(Object value, boolean prefix, boolean suffix) {
+        if (!(value instanceof QueryColumn)) {
+            return (prefix ? "%" : "") + value + (suffix ? "%" : "");
+        }
+        QueryColumn column = (QueryColumn) value;
+        QueryColumn wildcard = QueryMethods.string("%");
+        if (prefix && suffix) {
+            return QueryMethods.concat(wildcard, column, wildcard);
+        }
+        return prefix ? QueryMethods.concat(wildcard, column) : QueryMethods.concat(column, wildcard);
+    }
+
     QueryCondition like_(Object value) {
-        return QueryColumnBehavior.castCondition(QueryCondition.create(this, SqlOperator.LIKE, "%" + value + "%"));
+        return QueryColumnBehavior.castCondition(QueryCondition.create(this, SqlOperator.LIKE, likePattern(value, true, true)));
     }
 
     @Override
@@ -672,7 +684,7 @@ public class QueryColumn implements CloneSupport<QueryColumn>, Conditional<Query
     }
 
     QueryCondition likeLeft_(Object value) {
-        return QueryColumnBehavior.castCondition(QueryCondition.create(this, SqlOperator.LIKE, value + "%"));
+        return QueryColumnBehavior.castCondition(QueryCondition.create(this, SqlOperator.LIKE, likePattern(value, false, true)));
     }
 
     @Override
@@ -702,7 +714,7 @@ public class QueryColumn implements CloneSupport<QueryColumn>, Conditional<Query
     }
 
     QueryCondition likeRight_(Object value) {
-        return QueryColumnBehavior.castCondition(QueryCondition.create(this, SqlOperator.LIKE, "%" + value));
+        return QueryColumnBehavior.castCondition(QueryCondition.create(this, SqlOperator.LIKE, likePattern(value, true, false)));
     }
 
     @Override
@@ -772,7 +784,7 @@ public class QueryColumn implements CloneSupport<QueryColumn>, Conditional<Query
     }
 
     QueryCondition notLike_(Object value) {
-        return QueryColumnBehavior.castCondition(QueryCondition.create(this, SqlOperator.NOT_LIKE, "%" + value + "%"));
+        return QueryColumnBehavior.castCondition(QueryCondition.create(this, SqlOperator.NOT_LIKE, likePattern(value, true, true)));
     }
 
     @Override
@@ -802,7 +814,7 @@ public class QueryColumn implements CloneSupport<QueryColumn>, Conditional<Query
     }
 
     QueryCondition notLikeLeft_(Object value) {
-        return QueryColumnBehavior.castCondition(QueryCondition.create(this, SqlOperator.NOT_LIKE, value + "%"));
+        return QueryColumnBehavior.castCondition(QueryCondition.create(this, SqlOperator.NOT_LIKE, likePattern(value, false, true)));
     }
 
     @Override
@@ -832,7 +844,7 @@ public class QueryColumn implements CloneSupport<QueryColumn>, Conditional<Query
     }
 
     QueryCondition notLikeRight_(Object value) {
-        return QueryColumnBehavior.castCondition(QueryCondition.create(this, SqlOperator.NOT_LIKE, "%" + value));
+        return QueryColumnBehavior.castCondition(QueryCondition.create(this, SqlOperator.NOT_LIKE, likePattern(value, true, false)));
     }
 
     @Override
