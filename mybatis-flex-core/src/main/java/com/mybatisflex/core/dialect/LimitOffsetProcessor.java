@@ -86,7 +86,10 @@ public interface LimitOffsetProcessor {
      */
     LimitOffsetProcessor SQLSERVER = (dialect, sql, queryWrapper, limitRows, limitOffset) -> {
         if (limitRows != null && limitOffset != null) {
-            // OFFSET ** ROWS FETCH NEXT ** ROWS ONLY")
+            // SQL Server 的 OFFSET 必须带 ORDER BY，稳定分页仍需调用方指定排序字段。
+            if (CollectionUtil.isEmpty(CPI.getOrderBys(queryWrapper))) {
+                sql.append(ORDER_BY).append("(SELECT 1)");
+            }
             sql.append(OFFSET).append(limitOffset).append(ROWS_FETCH_NEXT).append(limitRows).append(ROWS_ONLY);
         } else if (limitRows != null) {
             List<QueryOrderBy> orderBys = CPI.getOrderBys(queryWrapper);
