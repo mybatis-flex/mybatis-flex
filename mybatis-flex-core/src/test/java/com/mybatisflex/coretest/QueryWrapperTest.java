@@ -69,6 +69,31 @@ public class QueryWrapperTest {
 
 
     @Test
+    public void testGroupByValuesBetweenWhereAndHaving() {
+        QueryWrapper wrapper = QueryWrapper.create()
+            .select(count())
+            .from("orders")
+            .where(column("shop").eq(7))
+            .groupBy(case_().when(column("amount").ge(50)).then(1).else_(0).end())
+            .having(count().ge(2));
+
+        Assert.assertArrayEquals(new Object[]{7, 50, 2}, CPI.getValueArray(wrapper));
+        Assert.assertArrayEquals(new Object[]{7, 50, 2}, CPI.getConditionValueArray(wrapper));
+    }
+
+    @Test
+    public void testMultipleGroupByValuesBeforeOrderBy() {
+        QueryWrapper wrapper = QueryWrapper.create()
+            .select(count())
+            .from("orders")
+            .groupBy(column("MOD(shop, ?)", 3), new QueryColumn("region"), column("MOD(amount, ?)", 10))
+            .orderBy(case_().when(count().gt(5)).then(1).else_(0).end().asc());
+
+        Assert.assertArrayEquals(new Object[]{3, 10, 5}, CPI.getValueArray(wrapper));
+        Assert.assertArrayEquals(new Object[]{3, 10}, CPI.getConditionValueArray(wrapper));
+    }
+
+    @Test
     public void testOrderByValue(){
         QueryWrapper wrapper = QueryWrapper.create()
             .select("*")
