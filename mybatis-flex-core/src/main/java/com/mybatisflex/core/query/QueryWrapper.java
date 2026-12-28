@@ -2471,7 +2471,7 @@ public class QueryWrapper extends BaseQueryWrapper<QueryWrapper> {
 
     /**
      * 获取 queryWrapper 的参数
-     * 在构建 sql 的时候，需要保证 where 在 having 的前面
+     * 按 SQL 中占位符的顺序收集参数
      */
     Object[] getAllValueArray() {
 
@@ -2484,21 +2484,7 @@ public class QueryWrapper extends BaseQueryWrapper<QueryWrapper> {
             }
         }
 
-        List<Object> columnValues = null;
-        List<QueryColumn> selectColumns = getSelectColumns();
-        if (CollectionUtil.isNotEmpty(selectColumns)) {
-            for (QueryColumn selectColumn : selectColumns) {
-                if (selectColumn instanceof HasParamsColumn) {
-                    Object[] paramValues = ((HasParamsColumn) selectColumn).getParamValues();
-                    if (ArrayUtil.isNotEmpty(paramValues)) {
-                        if (columnValues == null) {
-                            columnValues = new ArrayList<>(paramValues.length);
-                        }
-                        columnValues.addAll(Arrays.asList(paramValues));
-                    }
-                }
-            }
-        }
+        Object[] columnValues = getColumnValues(getSelectColumns());
 
         // select 子查询的参数：select * from (select ....)
         List<Object> tableValues = null;
@@ -2539,13 +2525,7 @@ public class QueryWrapper extends BaseQueryWrapper<QueryWrapper> {
             }
         }
 
-        // where 参数
-        Object[] whereValues = WrapperUtil.getValues(whereQueryCondition);
-
-        // having 参数
-        Object[] havingValues = WrapperUtil.getValues(havingQueryCondition);
-
-        Object[] paramValues = ArrayUtil.concat(whereValues, havingValues);
+        Object[] paramValues = getWhereGroupByHavingValues();
 
         // orderBy 参数
         if (CollectionUtil.isNotEmpty(orderBys)) {
@@ -2566,7 +2546,7 @@ public class QueryWrapper extends BaseQueryWrapper<QueryWrapper> {
         }
 
         Object[] returnValues = withValues == null ? FlexConsts.EMPTY_ARRAY : withValues.toArray();
-        returnValues = columnValues != null ? ArrayUtil.concat(returnValues, columnValues.toArray()) : returnValues;
+        returnValues = ArrayUtil.concat(returnValues, columnValues);
         returnValues = tableValues != null ? ArrayUtil.concat(returnValues, tableValues.toArray()) : returnValues;
         returnValues = joinValues != null ? ArrayUtil.concat(returnValues, joinValues.toArray()) : returnValues;
         returnValues = ArrayUtil.concat(returnValues, paramValues);
@@ -2610,16 +2590,10 @@ public class QueryWrapper extends BaseQueryWrapper<QueryWrapper> {
 
     /**
      * 获取 queryWrapper 的参数
-     * 在构建 sql 的时候，需要保证 where 在 having 的前面
+     * 按 WHERE、GROUP BY、HAVING 的顺序收集参数，再拼接 UNION 参数
      */
     Object[] getConditionValueArray() {
-        // where 参数
-        Object[] whereValues = WrapperUtil.getValues(whereQueryCondition);
-
-        // having 参数
-        Object[] havingValues = WrapperUtil.getValues(havingQueryCondition);
-
-        Object[] paramValues = ArrayUtil.concat(whereValues, havingValues);
+        Object[] paramValues = getWhereGroupByHavingValues();
 
         // unions 参数
         if (CollectionUtil.isNotEmpty(unions)) {
@@ -2630,6 +2604,33 @@ public class QueryWrapper extends BaseQueryWrapper<QueryWrapper> {
         }
 
         return paramValues;
+    }
+
+
+    private Object[] getWhereGroupByHavingValues() {
+        Object[] whereValues = WrapperUtil.getValues(whereQueryCondition);
+        Object[] groupByValues = getColumnValues(getGroupByColumns());
+        Object[] havingValues = WrapperUtil.getValues(havingQueryCondition);
+        return ArrayUtil.concat(whereValues, groupByValues, havingValues);
+    }
+
+
+    private static Object[] getColumnValues(List<QueryColumn> columns) {
+        List<Object> values = null;
+        if (CollectionUtil.isNotEmpty(columns)) {
+            for (QueryColumn column : columns) {
+                if (column instanceof HasParamsColumn) {
+                    Object[] params = ((HasParamsColumn) column).getParamValues();
+                    if (ArrayUtil.isNotEmpty(params)) {
+                        if (values == null) {
+                            values = new ArrayList<>(params.length);
+                        }
+                        values.addAll(Arrays.asList(params));
+                    }
+                }
+            }
+        }
+        return values == null ? FlexConsts.EMPTY_ARRAY : values.toArray();
     }
 
 
